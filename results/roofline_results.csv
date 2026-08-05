@@ -1,0 +1,3 @@
+kernel,matrix_size,duration_ms,sass_gflops,algorithmic_gflops,achieved_dram_gbps,dram_total_bytes,measured_arithmetic_intensity_flops_per_byte,logical_arithmetic_intensity_flops_per_byte,ridge_point_flops_per_byte,roofline_classification,roofline_ceiling_gflops_at_measured_intensity,percent_of_applicable_roof
+naive,4096,386.081312,355.98447580907515,355.98447580907515,25.679631921681825,9914425984.0,13.862522519589168,0.2499694861467106,31.994667555407432,memory-bound,2662.0479244817475,13.372579529287734
+tiled,4096,310.079648,443.2375822098456,443.2375822098456,29.66706979749925,9199154560.0,14.940389638588702,7.968871595330739,31.994667555407432,memory-bound,2869.0329030774656,15.44902401552827

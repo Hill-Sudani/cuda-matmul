@@ -1,0 +1,9 @@
+build/
+results/*.ncu-rep
+results/*.log
+results/*smoke*
+nn_integration/artifacts/
+nn_integration/data/
+__pycache__/
+.pytest_cache/
+*.pyc

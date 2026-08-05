@@ -1,0 +1,60 @@
+{
+  "gpu_peak_fp32_gflops": 6144.0,
+  "gpu_peak_memory_gbps": 192.032,
+  "ridge_point_flops_per_byte": 31.994667555407432,
+  "measurement_method": "Nsight Compute SASS FP32 instruction counts, DRAM byte counters, and GPU duration",
+  "kernels": [
+    {
+      "kernel": "naive",
+      "matrix_size": 4096,
+      "duration_ms": 386.081312,
+      "sass_fp32_flops": 137438953472.0,
+      "algorithmic_flops_2n3": 137438953472.0,
+      "sass_gflops": 355.98447580907515,
+      "algorithmic_gflops": 355.98447580907515,
+      "dram_read_bytes": 9845660032.0,
+      "dram_write_bytes": 68765952.0,
+      "dram_total_bytes": 9914425984.0,
+      "achieved_dram_gbps": 25.679631921681825,
+      "measured_arithmetic_intensity_flops_per_byte": 13.862522519589168,
+      "logical_global_bytes_without_cache_model": 549822922752.0,
+      "logical_arithmetic_intensity_flops_per_byte": 0.2499694861467106,
+      "ridge_point_flops_per_byte": 31.994667555407432,
+      "roofline_classification": "memory-bound",
+      "roofline_ceiling_gflops_at_measured_intensity": 2662.0479244817475,
+      "percent_of_applicable_roof": 13.372579529287734,
+      "counter_instruction_counts": {
+        "ffma": 68719476736.0,
+        "fadd": 0.0,
+        "fmul": 0.0
+      },
+      "source_csv": "D:\\Documents\\cuda-matmul\\results\\ncu_naive.csv"
+    },
+    {
+      "kernel": "tiled",
+      "matrix_size": 4096,
+      "duration_ms": 310.079648,
+      "sass_fp32_flops": 137438953472.0,
+      "algorithmic_flops_2n3": 137438953472.0,
+      "sass_gflops": 443.2375822098456,
+      "algorithmic_gflops": 443.2375822098456,
+      "dram_read_bytes": 9130587520.0,
+      "dram_write_bytes": 68567040.0,
+      "dram_total_bytes": 9199154560.0,
+      "achieved_dram_gbps": 29.66706979749925,
+      "measured_arithmetic_intensity_flops_per_byte": 14.940389638588702,
+      "logical_global_bytes_without_cache_model": 17246978048.0,
+      "logical_arithmetic_intensity_flops_per_byte": 7.968871595330739,
+      "ridge_point_flops_per_byte": 31.994667555407432,
+      "roofline_classification": "memory-bound",
+      "roofline_ceiling_gflops_at_measured_intensity": 2869.0329030774656,
+      "percent_of_applicable_roof": 15.44902401552827,
+      "counter_instruction_counts": {
+        "ffma": 68719476736.0,
+        "fadd": 0.0,
+        "fmul": 0.0
+      },
+      "source_csv": "D:\\Documents\\cuda-matmul\\results\\ncu_tiled.csv"
+    }
+  ]
+}
