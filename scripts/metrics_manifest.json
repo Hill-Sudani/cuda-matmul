@@ -1,0 +1,13 @@
+{
+  "_comment": "SHA-256 of every artifact whose bytes back a reported number. Regenerate with: python scripts\\verify.py --update-manifest",
+  "sha256": {
+    "results/benchmark_results.csv": "47a165c46b53ca4bcc8c1f91634b6ccc748844bdb4a73f5023438b95a19ad192",
+    "results/smoke_benchmarks.csv": "18feb1a3d871eaa69b3e4ebe2bb2c5e7fb83b7d9baaa1d7aed406cc6e4e509b3",
+    "results/ncu_naive.csv": "f8a9c7019f4310b4065dcf9f9e0eb2b059a0467f060e655bbad1900a2f1d7f80",
+    "results/ncu_tiled.csv": "de2d1ab0fece4c16ea457ce669f623bf0dccdf4daf8cbd62300028204aaf6dc1",
+    "results/roofline_results.csv": "e791e42a07f7fb9ba6941f0c18f19bb8ab97db8d0fd48e5beaa8b4684d9dbe29",
+    "results/roofline_results.json": "e73afae13000368cdab4a7b196c525df218b3337edfb5351aacff2ea1e57732f",
+    "results/nn_training_results.json": "2161769dde665c350e8ae3fb67ed333d4c83d13c7b0fedfc7874ddc6064af5ca",
+    "results/nn_training_smoke.json": "9bd9632b2863939b816c87b92d800b6757e9cba390fc8464756b75dd158c7ad3"
+  }
+}

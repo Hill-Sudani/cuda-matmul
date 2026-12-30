@@ -7,6 +7,12 @@ GPU: NVIDIA GeForce RTX 3050 Laptop GPU, compute capability 8.6
 This audit maps every requested deliverable to current-state evidence. A passing
 test is cited only where that test actually exercises the requirement.
 
+`results/benchmark_results.csv` was regenerated on July 24, 2026, after this
+audit was first written. The throughput figures in requirement 6 below were
+updated to match that later run; every other line still refers to the July 23
+session. `scripts\verify.py docs` re-checks the documentation against the CSV
+and fails if the two drift apart again.
+
 ## Numbered project requirements
 
 | # | Requirement | Status | Authoritative evidence |
@@ -16,7 +22,7 @@ test is cited only where that test actually exercises the requirement.
 | 3 | Shared-memory tiled CUDA kernel | Complete | `src/matmul_kernels.cu::matmul_tiled_kernel`; two 32 × 32 shared arrays, cooperative loads, two barriers, tile reuse |
 | 4 | CPU/naive/tiled benchmark at multiple sizes and speedups | Complete | `results/benchmark_results.csv`: N=256, 1024, 4096; timing, GFLOP/s, speedup, correctness, and errors |
 | 5 | cuBLAS at the same sizes | Complete | `cublasSgemm` path in `src/benchmark.cu`; same three rows in `benchmark_results.csv` |
-| 6 | Tiled proximity to cuBLAS and gap explanation | Complete | `ARCHITECTURE.md`, “Why the custom kernel does not match cuBLAS”; measured 40.21%, 10.88%, and 14.44% |
+| 6 | Tiled proximity to cuBLAS and gap explanation | Complete | `ARCHITECTURE.md`, “Why the custom kernel does not match cuBLAS”; measured 37.02%, 11.35%, and 14.38% |
 | 7 | Identify real NN forward/backward matmuls | Complete | Eight shape-specific operations documented in `ARCHITECTURE.md`; copied implementation in `nn_integration/network.py` |
 | 8 | Replace NumPy forward and ideally backward matmuls | Complete | Three forward and all five backward sites call injected `self._matmul`; tests verify eight calls and shapes; `ctypes` reaches `cuda_matmul.dll` |
 | 9 | Real-training before/after measurement | Complete | `results/nn_training_results.json`: full 60,000-example MNIST split, 3 epochs, NumPy 0.554 s/epoch, custom CUDA 3.342 s/epoch, 0.166× ratio |

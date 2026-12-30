@@ -19,14 +19,17 @@ requirement-by-requirement evidence is in
 
 ## Measured headline results
 
-All values below were measured on July 23, 2026 on the local RTX 3050 Laptop
-GPU. GPU benchmark times are kernel-only CUDA-event averages.
+All values below were measured on the local RTX 3050 Laptop GPU. GPU benchmark
+times are kernel-only CUDA-event averages, reproduced verbatim from
+`results/benchmark_results.csv`, which was last written on July 24, 2026. The
+neural-network comparison and the Nsight Compute roofline below carry their own
+recorded timestamps of July 23, 2026.
 
 | N | CPU | naive CUDA | tiled CUDA | cuBLAS | tiled / cuBLAS throughput |
 |---:|---:|---:|---:|---:|---:|
-| 256 | 8.844 ms | 0.092 ms | 0.072 ms | 0.029 ms | 40.21% |
-| 1024 | 605.756 ms | 6.065 ms | 4.171 ms | 0.454 ms | 10.88% |
-| 4096 | 36,689.226 ms | 324.418 ms | 249.851 ms | 36.089 ms | 14.44% |
+| 256 | 10.434 ms | 0.092 ms | 0.073 ms | 0.027 ms | 37.02% |
+| 1024 | 470.182 ms | 5.500 ms | 3.981 ms | 0.452 ms | 11.35% |
+| 4096 | 50,175.378 ms | 321.961 ms | 248.249 ms | 35.690 ms | 14.38% |
 
 The full three-epoch, 60,000-example MNIST comparison measured 0.554 seconds
 per epoch with NumPy and 3.342 seconds with the custom CUDA binding. That is a

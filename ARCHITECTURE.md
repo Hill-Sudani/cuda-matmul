@@ -336,7 +336,11 @@ Correctness coverage also includes:
 
 ## Part 1 and Part 2 benchmark method
 
-The measurements were collected on July 23, 2026 with:
+The tables in this section are reproduced from
+`results/benchmark_results.csv`, which was last written on July 24, 2026 by a
+re-run of the command below. (The Nsight Compute counters in Part 4 and the
+neural-network timings in Part 3 are from the July 23, 2026 session and carry
+their own recorded timestamps.)
 
 ```powershell
 .\scripts\build.ps1
@@ -364,19 +368,19 @@ The neural-network experiment separately includes transfers and allocations.
 
 | N | CPU ms | naive ms | tiled ms | cuBLAS ms | CPU GFLOP/s | naive GFLOP/s | tiled GFLOP/s | cuBLAS GFLOP/s |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 256 | 8.844 | 0.092 | 0.072 | 0.029 | 3.79 | 363.64 | 463.28 | 1,152.18 |
-| 1024 | 605.756 | 6.065 | 4.171 | 0.454 | 3.55 | 354.07 | 514.84 | 4,731.13 |
-| 4096 | 36,689.226 | 324.418 | 249.851 | 36.089 | 3.75 | 423.65 | 550.08 | 3,808.35 |
+| 256 | 10.434 | 0.092 | 0.073 | 0.027 | 3.22 | 363.08 | 462.50 | 1,249.26 |
+| 1024 | 470.182 | 5.500 | 3.981 | 0.452 | 4.57 | 390.45 | 539.41 | 4,751.50 |
+| 4096 | 50,175.378 | 321.961 | 248.249 | 35.690 | 2.74 | 426.88 | 553.63 | 3,850.90 |
 
 ### Actual speedups
 
 | N | naive / CPU speedup | tiled / CPU speedup | cuBLAS / CPU speedup | tiled over naive | tiled throughput as % of cuBLAS |
 |---:|---:|---:|---:|---:|---:|
-| 256 | 95.85× | 122.11× | 303.68× | 1.274× | 40.21% |
-| 1024 | 99.88× | 145.22× | 1,334.54× | 1.454× | 10.88% |
-| 4096 | 113.09× | 146.84× | 1,016.64× | 1.298× | 14.44% |
+| 256 | 112.90× | 143.81× | 388.45× | 1.274× | 37.02% |
+| 1024 | 85.49× | 118.10× | 1,040.32× | 1.381× | 11.35% |
+| 4096 | 155.84× | 202.12× | 1,405.86× | 1.297× | 14.38% |
 
-The tiled kernel consistently improves over naive CUDA. Its 1.27–1.45× measured
+The tiled kernel consistently improves over naive CUDA. Its 1.27–1.38× measured
 gain is much smaller than the ideal 32× global-load reduction because:
 
 - hardware caches already rescue some naive requests;
@@ -423,7 +427,7 @@ Important differences:
 8. **Years of architecture-specific tuning.** Its instruction scheduling and
    resource use are tuned separately across GPU generations.
 
-Reaching 10.88–14.44% of cuBLAS for the large measured cases is therefore an
+Reaching 11.35–14.38% of cuBLAS for the large measured cases is therefore an
 honest starting point, not evidence that tiling failed. The custom kernel proves
 the memory-reuse concept; cuBLAS shows how much deeper GEMM optimization goes.
 
