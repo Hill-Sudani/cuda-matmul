@@ -3,6 +3,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -57,7 +59,15 @@ def test_parse_and_analyze_ncu_metrics(tmp_path: Path) -> None:
     assert analysis["sass_fp32_flops"] == 208_000_000
     assert analysis["sass_gflops"] == 104.0
     assert analysis["achieved_dram_gbps"] == 60.0
-    assert analysis["roofline_classification"] == "memory-bound"
+    assert analysis["roofline_position"] == "left-of-ridge"
+    assert analysis["percent_of_peak_memory_bandwidth"] == pytest.approx(
+        100 * 60.0 / 192.032
+    )
+    # Left of the ridge, the applicable roof is the bandwidth roof, so the two
+    # percentages are the same number.
+    assert analysis["percent_of_applicable_roof"] == pytest.approx(
+        analysis["percent_of_peak_memory_bandwidth"]
+    )
 
 
 def test_parse_current_wide_ncu_csv(tmp_path: Path) -> None:

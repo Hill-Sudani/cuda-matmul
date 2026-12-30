@@ -13,7 +13,7 @@ if ($Size -le 0) {
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $resultsDirectory = Join-Path $projectRoot "results"
 $executable = Join-Path $projectRoot "build\matmul_benchmark.exe"
-$python = "C:\Users\hills\AppData\Local\Programs\Python\Python314\python.exe"
+$python = Join-Path $env:LOCALAPPDATA "Programs\Python\Python314\python.exe"
 $ncuCandidates = Get-ChildItem `
     -LiteralPath "C:\Program Files\NVIDIA Corporation" `
     -Filter "ncu.exe" `

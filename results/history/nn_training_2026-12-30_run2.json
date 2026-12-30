@@ -1,0 +1,45 @@
+{
+  "timestamp_local": "2026-12-30T16:37:01-0700",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.0",
+  "numpy_version": "2.3.5",
+  "dataset": "MNIST real training split",
+  "training_examples": 60000,
+  "epochs": 3,
+  "batch_size": 128,
+  "learning_rate": 0.05,
+  "seed": 42,
+  "numpy": {
+    "total_seconds": 2.617140299989842,
+    "mean_epoch_seconds": 0.8722511333374617,
+    "epoch_seconds": [
+      0.8906693999888375,
+      0.92536769999424,
+      0.8007163000293076
+    ],
+    "final_loss": 0.22489946182568868,
+    "final_training_accuracy": 0.9345666666666667
+  },
+  "custom_cuda": {
+    "total_seconds": 9.092733600002248,
+    "mean_epoch_seconds": 3.030776000019008,
+    "epoch_seconds": [
+      3.2657508000265807,
+      2.651420300011523,
+      3.1751569000189193
+    ],
+    "final_loss": 0.22489946116606394,
+    "final_training_accuracy": 0.9345666666666667,
+    "matmul_stats": {
+      "calls": 11256,
+      "input_bytes": 2268354048,
+      "output_bytes": 898167552,
+      "wall_seconds": 7.620025797456037
+    },
+    "library": "D:\\Documents\\cuda-matmul\\build\\cuda_matmul.dll"
+  },
+  "numpy_seconds_divided_by_cuda_seconds": 0.2877979544948196,
+  "interpretation": "custom CUDA slowdown",
+  "loss_difference": 6.596247437151703e-10,
+  "accuracy_difference": 0.0
+}

@@ -20,7 +20,9 @@
       "logical_global_bytes_without_cache_model": 549822922752.0,
       "logical_arithmetic_intensity_flops_per_byte": 0.2499694861467106,
       "ridge_point_flops_per_byte": 31.994667555407432,
-      "roofline_classification": "memory-bound",
+      "roofline_position": "left-of-ridge",
+      "percent_of_peak_memory_bandwidth": 13.372579529287735,
+      "percent_of_peak_compute": 5.794018160954999,
       "roofline_ceiling_gflops_at_measured_intensity": 2662.0479244817475,
       "percent_of_applicable_roof": 13.372579529287734,
       "counter_instruction_counts": {
@@ -28,7 +30,7 @@
         "fadd": 0.0,
         "fmul": 0.0
       },
-      "source_csv": "D:\\Documents\\cuda-matmul\\results\\ncu_naive.csv"
+      "source_csv": "ncu_naive.csv"
     },
     {
       "kernel": "tiled",
@@ -46,7 +48,9 @@
       "logical_global_bytes_without_cache_model": 17246978048.0,
       "logical_arithmetic_intensity_flops_per_byte": 7.968871595330739,
       "ridge_point_flops_per_byte": 31.994667555407432,
-      "roofline_classification": "memory-bound",
+      "roofline_position": "left-of-ridge",
+      "percent_of_peak_memory_bandwidth": 15.44902401552827,
+      "percent_of_peak_compute": 7.214153356280039,
       "roofline_ceiling_gflops_at_measured_intensity": 2869.0329030774656,
       "percent_of_applicable_roof": 15.44902401552827,
       "counter_instruction_counts": {
@@ -54,7 +58,7 @@
         "fadd": 0.0,
         "fmul": 0.0
       },
-      "source_csv": "D:\\Documents\\cuda-matmul\\results\\ncu_tiled.csv"
+      "source_csv": "ncu_tiled.csv"
     }
   ]
 }

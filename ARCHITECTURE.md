@@ -246,8 +246,9 @@ For N=4096, the no-cache logical input traffic is:
 \]
 
 plus roughly 67.1 MB for the output write. That low 0.25-FLOP/byte ratio is why
-the naive algorithm is expected to be memory-bound on a GPU whose compute/memory
-ridge point is about 32 FLOP/byte.
+the naive algorithm would be limited by memory on a GPU whose compute/memory
+ridge point is about 32 FLOP/byte, if there were no caches. Part 4 shows that the
+caches change this.
 
 ### Tiled CUDA: explicit shared-memory reuse
 
@@ -337,8 +338,8 @@ Correctness coverage also includes:
 ## Part 1 and Part 2 benchmark method
 
 The tables in this section are reproduced from
-`results/benchmark_results.csv`, which was last written on July 24, 2026 by a
-re-run of the command below. (The Nsight Compute counters in Part 4 and the
+`results/benchmark_results.csv`, which was last written on December 30, 2026 by the
+command below. (The Nsight Compute counters in Part 4 and the
 neural-network timings in Part 3 are from the July 23, 2026 session and carry
 their own recorded timestamps.)
 
@@ -350,7 +351,8 @@ their own recorded timestamps.)
 Method:
 
 - deterministic random float32 inputs in \([-1,1]\);
-- CPU reference timed once with `std::chrono`;
+- CPU reference timed five times with `std::chrono`, median reported (the July 2026
+  runs timed it once, see below);
 - three untimed GPU warm-up calls;
 - CUDA events around repeated kernel launches;
 - 100 measured launches at N=256, 30 at N=1024, 5 at N=4096;
@@ -368,19 +370,31 @@ The neural-network experiment separately includes transfers and allocations.
 
 | N | CPU ms | naive ms | tiled ms | cuBLAS ms | CPU GFLOP/s | naive GFLOP/s | tiled GFLOP/s | cuBLAS GFLOP/s |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 256 | 10.434 | 0.092 | 0.073 | 0.027 | 3.22 | 363.08 | 462.50 | 1,249.26 |
-| 1024 | 470.182 | 5.500 | 3.981 | 0.452 | 4.57 | 390.45 | 539.41 | 4,751.50 |
-| 4096 | 50,175.378 | 321.961 | 248.249 | 35.690 | 2.74 | 426.88 | 553.63 | 3,850.90 |
+| 256 | 6.793 | 0.096 | 0.073 | 0.026 | 4.94 | 349.38 | 461.39 | 1,312.82 |
+| 1024 | 443.833 | 6.065 | 3.946 | 0.458 | 4.84 | 354.08 | 544.28 | 4,688.47 |
+| 4096 | 33,072.106 | 321.607 | 247.477 | 35.785 | 4.16 | 427.35 | 555.36 | 3,840.70 |
+
+The five CPU runs at N=4096 took 32.7 to 33.5 s.
 
 ### Actual speedups
 
 | N | naive / CPU speedup | tiled / CPU speedup | cuBLAS / CPU speedup | tiled over naive | tiled throughput as % of cuBLAS |
 |---:|---:|---:|---:|---:|---:|
-| 256 | 112.90× | 143.81× | 388.45× | 1.274× | 37.02% |
-| 1024 | 85.49× | 118.10× | 1,040.32× | 1.381× | 11.35% |
-| 4096 | 155.84× | 202.12× | 1,405.86× | 1.297× | 14.38% |
+| 256 | 70.74× | 93.41× | 265.80× | 1.321× | 35.15% |
+| 1024 | 73.18× | 112.49× | 968.99× | 1.537× | 11.61% |
+| 4096 | 102.83× | 133.64× | 924.19× | 1.300× | 14.46% |
 
-The tiled kernel consistently improves over naive CUDA. Its 1.27–1.38× measured
+**Why older copies say 147× or 202×.** The same source code gave 36.7 s for the CPU
+on July 23, 2026 and 50.2 s on July 24, against 249.9 and 248.2 ms for the tiled
+kernel. Each CPU figure was a single run. On December 30 the July program was run
+five more times (33.1–34.7 s), then the version that repeats the CPU loop (32.7–33.5
+s). The GPU time is stable; the July speedups were distorted by one slow CPU run.
+What slowed the CPU in July was not recorded. All files are in `results/history/`.
+
+The CPU baseline is one thread and a plain loop, not a tuned library, so none of
+these speedups should be read as "GPU against CPU".
+
+The tiled kernel consistently improves over naive CUDA. Its 1.30–1.54× measured
 gain is much smaller than the ideal 32× global-load reduction because:
 
 - hardware caches already rescue some naive requests;
@@ -427,7 +441,7 @@ Important differences:
 8. **Years of architecture-specific tuning.** Its instruction scheduling and
    resource use are tuned separately across GPU generations.
 
-Reaching 11.35–14.38% of cuBLAS for the large measured cases is therefore an
+Reaching 11.61–14.46% of cuBLAS for the large measured cases is therefore an
 honest starting point, not evidence that tiling failed. The custom kernel proves
 the memory-reuse concept; cuBLAS shows how much deeper GEMM optimization goes.
 
@@ -517,6 +531,9 @@ speedup = \frac{T_{NumPy}}{T_{CUDA}}
 = 0.1656\times.
 \]
 
+Three reruns on December 30, 2026 gave 4.83×, 3.47× and 6.38×, so the direction is
+certain and the size is not.
+
 So this integration is a **6.04× slowdown**, not a speedup. Reporting the ratio
 as 0.166× avoids relabeling a slowdown as a positive speedup.
 
@@ -537,7 +554,9 @@ Across the CUDA training run:
 
 Native calls therefore consumed about 85.7% of CUDA training time. The problem is
 not that GPUs are intrinsically slow. The layer matrices are small, NumPy's CPU
-BLAS is highly optimized, and the binding repeatedly moves data across PCIe.
+BLAS is highly optimized, and the binding repeatedly moves data across PCIe. How the
+8.592 seconds divide between allocation, copying and computing was not measured, and
+the CUDA epochs got slower during the run (2.697 to 3.994 s) for an unknown reason.
 
 A serious accelerated design would:
 
@@ -562,13 +581,16 @@ A roofline plot uses:
 - diagonal roof: memory bandwidth × arithmetic intensity;
 - horizontal roof: peak compute throughput.
 
-At low arithmetic intensity, memory cannot feed arithmetic units fast enough;
-the kernel is **memory-bound**. More compute units would not help much, but
+At low arithmetic intensity, memory sets the lower roof. A kernel that also runs
+close to that roof is **memory-bound**. More compute units would not help much, but
 reducing bytes or increasing reuse could.
 
 At high arithmetic intensity, there is enough work per byte to saturate
-arithmetic hardware; the kernel is **compute-bound**. More bandwidth alone would
+arithmetic hardware. A kernel close to that roof is **compute-bound**. More bandwidth alone would
 not raise its roof, but better instruction scheduling or compute hardware could.
+
+A kernel far below both roofs is neither: something the roofline does not show is
+holding it back.
 
 The ridge point where the two roofs meet is:
 
@@ -617,10 +639,12 @@ mix, occupancy, synchronization, and imperfect transfers reduce achieved rates.
 
 ### Logical prediction before profiling
 
-| Kernel | Logical arithmetic intensity | Position relative to 31.995 FLOP/B | Prediction |
+| Kernel | Logical arithmetic intensity | Position relative to 31.995 FLOP/B | Prediction (without caches) |
 |---|---:|---:|---|
-| naive | approximately 0.25 FLOP/B | far left | memory-bound |
-| tiled 32 × 32 | approximately 8.0 FLOP/B | left | memory-bound, but less severely |
+| naive | approximately 0.25 FLOP/B | far left | limited by memory |
+| tiled 32 × 32 | approximately 8.0 FLOP/B | left | limited by memory, but less severely |
+
+The measurement below does not confirm this prediction.
 
 Tiling moves the kernel right by about 32×. It does not automatically cross the
 ridge. A further register tile could reuse shared-memory operands across several
@@ -665,10 +689,10 @@ These counters were collected on July 23, 2026 at N=4096 with Nsight Compute
 2026.2.1. “SASS GFLOP/s” counts the FP32 instructions the GPU actually executed,
 not merely the source-level \(2N^3\) formula.
 
-| Kernel | duration | executed FP32 FLOPs | SASS GFLOP/s | DRAM bytes | DRAM GB/s | measured FLOP/B | ridge | classification |
+| Kernel | duration | executed FP32 FLOPs | SASS GFLOP/s | DRAM bytes | DRAM GB/s | measured FLOP/B | ridge | share of peak bandwidth |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| naive | 386.081 ms | 137,438,953,472 | 355.98 | 9.914 GB | 25.68 | 13.863 | 31.995 | **memory-bound** |
-| tiled | 310.080 ms | 137,438,953,472 | 443.24 | 9.199 GB | 29.67 | 14.940 | 31.995 | **memory-bound** |
+| naive | 386.081 ms | 137,438,953,472 | 355.98 | 9.914 GB | 25.68 | 13.863 | 31.995 | 13.37% |
+| tiled | 310.080 ms | 137,438,953,472 | 443.24 | 9.199 GB | 29.67 | 14.940 | 31.995 | 15.45% |
 
 The FFMA counter was 68,719,476,736 for each kernel, exactly \(4096^3\).
 Each FFMA counts as two FP32 operations, giving 137,438,953,472 FLOPs. FADD and
@@ -686,11 +710,12 @@ The actual counter comparison is:
 | Measured arithmetic intensity | 13.863 → 14.940 FLOP/B, **7.78% higher** |
 | Fraction of applicable memory roof | 13.37% → 15.45% |
 
-Both points lie left of the 31.995-FLOP/byte ridge, so both are
-**memory-bound under the DRAM roofline model**. Tiling moved the measured point
+Both points lie left of the 31.995-FLOP/byte ridge, so the bandwidth roof is the one
+that applies to them. **Neither kernel is shown to be memory-bound**: they use 13.37%
+and 15.45% of the DRAM bandwidth. Tiling moved the measured point
 to the right and upward: less data reached DRAM, more work was performed per
 DRAM byte, and throughput increased. It did not move far enough to cross the
-ridge and become compute-bound.
+ridge.
 
 The measured improvement is much smaller than the ideal 32× reuse factor.
 That is not a contradiction. The logical model counts every source-level global
@@ -705,13 +730,13 @@ its physical DRAM traffic to 9.914 GB. Explicit tiling still reduced that to
 9.199 GB, but cache behavior narrowed the physical difference.
 
 Neither kernel approaches the diagonal roof: the naive point achieves 13.37%
-of its applicable roof and tiled achieves 15.45%. Therefore “memory-bound” does
-not mean “saturates the 192.032-GB/s bus.” The 1,024-thread block permits only
+of its applicable roof and tiled achieves 15.45%. A kernel held back by DRAM
+bandwidth would be close to 100%. The 1,024-thread block permits only
 66.67% theoretical warp occupancy on this GPU, and the kernels also face
 dependency latency, address instructions, shared-memory operations, and—in the
-tiled version—two block barriers per K tile. The roofline identifies which
-hardware ceiling is lower at the measured intensity; distance below that ceiling
-shows there is still substantial implementation inefficiency.
+tiled version—two block barriers per K tile. Which of these matters most is not known: the
+saved profile holds only duration, DRAM bytes and FP32 instruction counts. Finding out
+needs the warp-stall and L1/L2 metrics of Nsight Compute.
 
 ![Measured RTX 3050 Laptop GPU roofline](results/roofline.png)
 
@@ -844,7 +869,7 @@ Expected hand result:
 python -m pytest -q
 ```
 
-Expected current result: `9 passed`.
+Expected current result: `10 passed`.
 
 ### 9. Smoke-test copied neural-network training
 
@@ -945,14 +970,17 @@ That mapping is one-to-one for valid output coordinates. Ceiling-divided grid
 dimensions cover the edges, and a bounds check prevents invalid loads/stores.
 For N=1024 and a 32 × 32 block, both grid axes contain 32 blocks.
 
-### 2. Why is the naive GPU kernel memory-bound?
+### 2. Is the naive GPU kernel memory-bound?
 
 Each output thread performs a dot product but independently loads K values from
 A and K from B. Without cache reuse, that is approximately 8K bytes for 2K
 FLOPs, or only 0.25 FLOP/byte. This GPU's compute-to-bandwidth ridge is about
-32 FLOP/byte, so memory delivery reaches its ceiling long before FP32 arithmetic
-does. Caches reduce actual DRAM requests, which is why profiling is still
-necessary, but the source expresses very little reuse.
+32 FLOP/byte, so on paper memory should run out long before arithmetic does.
+
+The profile says otherwise. Caches cut the real traffic to 9.9 GB (13.9 FLOP/byte),
+and the kernel uses 25.7 of 192 GB/s, about 13%. That is not a kernel waiting for DRAM
+bandwidth. It may still wait for memory latency or cache bandwidth, but the saved
+counters cannot show that.
 
 ### 3. Why does shared memory reduce global-memory traffic?
 
@@ -1006,7 +1034,7 @@ registers per thread can reduce occupancy while increasing reuse and
 instruction-level parallelism. Occupancy is a constraint and diagnostic, not an
 optimization goal by itself.
 
-### 9. Why does the tiled kernel improve by only 1.3–1.5×, not 32×?
+### 9. Why does the tiled kernel improve by only 1.30–1.54×, not 32×?
 
 The 32× figure describes ideal logical input-load reduction, not total runtime.
 The naive kernel benefits from L1/L2 caching and broadcasts. Tiling introduces
@@ -1043,10 +1071,12 @@ better. For neural-network batches, many small calls make fixed latency crucial.
 
 ### 13. What does compute-bound versus memory-bound mean, and how do you tell?
 
-Compute-bound means arithmetic capacity sets the roof; memory-bound means DRAM
-bandwidth sets it. Divide achieved FLOPs by DRAM bytes to get arithmetic
+Compute-bound means the kernel is held back by arithmetic capacity; memory-bound
+means it is held back by DRAM bandwidth. Divide achieved FLOPs by DRAM bytes to get arithmetic
 intensity and compare it with peak FLOP/s divided by peak bandwidth. Below the
-ridge, the memory roof is lower. Above it, the compute roof is lower. Nsight
+ridge, the memory roof is lower. Above it, the compute roof is lower. Then check how
+close the kernel is to that roof. Both kernels here are left of the ridge but reach
+only 13–15% of the memory roof, so neither label fits. Nsight
 counters are important because caches can make actual DRAM bytes differ from a
 source-level traffic model.
 

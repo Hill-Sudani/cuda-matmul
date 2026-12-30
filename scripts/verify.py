@@ -19,8 +19,8 @@ Checks:
   roofline    roofline_results.json/csv re-derive from the raw Nsight counter CSVs
   derived     Throughput and speedup columns re-derive from the raw millisecond columns
   provenance  The original nn-from-scratch sources still match their recorded SHA-256
-  docs        The benchmark tables in README / ARCHITECTURE / COMPLETION_AUDIT
-              still match results/benchmark_results.csv
+  docs        The benchmark and roofline tables in README / ARCHITECTURE /
+              COMPLETION_AUDIT are exactly the rows the result files give
 """
 
 from __future__ import annotations
@@ -40,13 +40,15 @@ RESULTS = ROOT / "results"
 
 HASHED = [
     "results/benchmark_results.csv",
-    "results/smoke_benchmarks.csv",
     "results/ncu_naive.csv",
     "results/ncu_tiled.csv",
     "results/roofline_results.csv",
     "results/roofline_results.json",
     "results/nn_training_results.json",
-    "results/nn_training_smoke.json",
+    "results/history/benchmark_2026-07-23.csv",
+    "results/history/benchmark_2026-07-24.csv",
+    *(f"results/history/existing_exe_run{i}.csv" for i in range(1, 6)),
+    *(f"results/history/nn_training_2026-12-30_run{i}.json" for i in range(1, 4)),
 ]
 
 # The four originals that COMPLETION_AUDIT.md and SOURCE_PROVENANCE.md promise
@@ -71,6 +73,12 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def sha256_text(path: Path) -> str:
+    """Hash with line endings normalised, so a clone with other Git line-ending
+    settings gives the same result. Every pinned artifact is a text file."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def _load_manifest() -> dict:
     if not MANIFEST.exists():
         raise SystemExit(
@@ -80,8 +88,8 @@ def _load_manifest() -> dict:
     return json.loads(MANIFEST.read_text(encoding="utf-8"))
 
 
-def _benchmark_rows() -> dict[int, dict[str, str]]:
-    with open(RESULTS / "benchmark_results.csv", newline="", encoding="utf-8") as handle:
+def _benchmark_rows(path: Path = RESULTS / "benchmark_results.csv") -> dict[int, dict[str, str]]:
+    with open(path, newline="", encoding="utf-8") as handle:
         return {int(row["size"]): row for row in csv.DictReader(handle)}
 
 
@@ -100,7 +108,7 @@ def check_integrity() -> bool:
             print(f"  [MISSING] {rel}")
             ok = False
             continue
-        actual = sha256_file(path)
+        actual = sha256_text(path)
         expected = recorded.get(rel)
         if expected is None:
             print(f"  [UNPINNED] {rel} - not in manifest")
@@ -166,14 +174,26 @@ def check_roofline() -> bool:
         else:
             print(f"       FFMA {ffma:,.0f} = N^3 exactly; 2*N^3 = {2 * size ** 3:,} FLOPs")
 
-        classification = "memory-bound" if kernel["measured_arithmetic_intensity_flops_per_byte"] < ridge else "compute-bound"
-        if classification != kernel["roofline_classification"]:
-            print(f"  [FAIL] {name}: classification {kernel['roofline_classification']} "
+        position = "left-of-ridge" if kernel["measured_arithmetic_intensity_flops_per_byte"] < ridge else "right-of-ridge"
+        if position != kernel["roofline_position"]:
+            print(f"  [FAIL] {name}: position {kernel['roofline_position']} "
                   f"disagrees with its own intensity vs the ridge")
             ok = False
         else:
-            print(f"       {classification} at {kernel['measured_arithmetic_intensity_flops_per_byte']:.3f} "
-                  f"FLOP/B (ridge {ridge:.3f})")
+            print(f"       {position} at {kernel['measured_arithmetic_intensity_flops_per_byte']:.3f} "
+                  f"FLOP/B (ridge {ridge:.3f}), using {kernel['percent_of_peak_memory_bandwidth']:.2f}% "
+                  f"of peak bandwidth and {kernel['percent_of_peak_compute']:.2f}% of peak compute")
+
+    # The CSV is written from the same analysis; it must not drift from the JSON.
+    with open(RESULTS / "roofline_results.csv", newline="", encoding="utf-8") as handle:
+        rows = {row["kernel"]: row for row in csv.DictReader(handle)}
+    for kernel in stored["kernels"]:
+        for field, text in rows[kernel["kernel"]].items():
+            if text != str(kernel[field]):
+                print(f"  [FAIL] roofline_results.csv {kernel['kernel']}.{field}: {text} != {kernel[field]}")
+                ok = False
+    if ok:
+        print("  [ok] roofline_results.csv holds the same values as the JSON")
     return ok
 
 
@@ -207,6 +227,10 @@ def check_derived() -> bool:
             if abs(expected - stored) / abs(stored) > 1e-6:
                 print(f"  [FAIL] N={size} {field}: recomputed {expected!r}, stored {stored!r}")
                 ok = False
+        low, high = float(row["cpu_ms_min"]), float(row["cpu_ms_max"])
+        if not (int(row["cpu_repeats"]) >= 5 and low <= float(row["cpu_ms"]) <= high):
+            print(f"  [FAIL] N={size}: CPU time is not the middle of at least 5 runs")
+            ok = False
         if not all(row[f"{m}_correct"] == "true" for m in ("naive", "tiled", "cublas")):
             print(f"  [FAIL] N={size}: a kernel is recorded as numerically incorrect")
             ok = False
@@ -300,52 +324,78 @@ def check_provenance() -> bool:
     return ok
 
 
+def _expected_rows() -> dict[str, list[str]]:
+    """The table rows each document must contain, built from the result files."""
+    readme, architecture = [], []
+    for size, row in sorted(_benchmark_rows().items()):
+        v = {key: float(text) for key, text in row.items() if re.fullmatch(r"[0-9.e+-]+", text)}
+        percent = f"{v['tiled_percent_of_cublas']:.2f}%"
+        times = [f"{v[f'{m}_ms']:,.3f}" for m in ("cpu", "naive", "tiled", "cublas")]
+        rates = [f"{v[f'{m}_gflops']:,.2f}" for m in ("cpu", "naive", "tiled", "cublas")]
+        readme.append(f"| {size} | " + " | ".join(f"{t} ms" for t in times) + f" | {percent} |")
+        architecture.append(f"| {size} | " + " | ".join(times + rates) + " |")
+        speedups = [f"{v[f'cpu_vs_{m}_speedup']:,.2f}×" for m in ("naive", "tiled", "cublas")]
+        architecture.append(f"| {size} | " + " | ".join(speedups) + f" | {v['tiled_vs_naive_speedup']:.3f}× | {percent} |")
+
+    # The history table: one line per recorded session at N=4096.
+    for label, path in (
+        ("July 23, 2026", RESULTS / "history" / "benchmark_2026-07-23.csv"),
+        ("July 24, 2026", RESULTS / "history" / "benchmark_2026-07-24.csv"),
+        ("December 30, 2026", RESULTS / "benchmark_results.csv"),
+    ):
+        row = _benchmark_rows(path)[4096]
+        spread = ""
+        if "cpu_repeats" in row:
+            spread = f" ({float(row['cpu_ms_min']) / 1000:.1f}–{float(row['cpu_ms_max']) / 1000:.1f})"
+        readme.append(
+            f"| {label} | {float(row['cpu_ms']) / 1000:.1f} s{spread} | {float(row['tiled_ms']):.1f} ms "
+            f"| {float(row['cpu_vs_tiled_speedup']):.0f}× | {row.get('cpu_repeats', 1)} |"
+        )
+
+    for kernel in json.loads((RESULTS / "roofline_results.json").read_text(encoding="utf-8"))["kernels"]:
+        readme.append(
+            f"| {kernel['kernel']} | {kernel['sass_gflops']:.2f} GFLOP/s | {kernel['achieved_dram_gbps']:.2f} GB/s "
+            f"| {kernel['measured_arithmetic_intensity_flops_per_byte']:.3f} FLOP/B "
+            f"| {kernel['percent_of_peak_memory_bandwidth']:.2f}% | {kernel['percent_of_peak_compute']:.2f}% |"
+        )
+    training = json.loads((RESULTS / "nn_training_results.json").read_text(encoding="utf-8"))
+    ratio = training["custom_cuda"]["mean_epoch_seconds"] / training["numpy"]["mean_epoch_seconds"]
+    audit = [
+        f"NumPy {training['numpy']['mean_epoch_seconds']:.3f} s/epoch, custom CUDA "
+        f"{training['custom_cuda']['mean_epoch_seconds']:.3f} s/epoch",
+        f"a {ratio:.2f}× slowdown",
+    ]
+    readme.append(f"a {ratio:.2f}× slowdown")
+    reruns = [
+        json.loads((RESULTS / "history" / f"nn_training_2026-12-30_run{i}.json").read_text(encoding="utf-8"))
+        for i in range(1, 4)
+    ]
+    a, b, c = (
+        f"{r['custom_cuda']['mean_epoch_seconds'] / r['numpy']['mean_epoch_seconds']:.2f}×" for r in reruns
+    )
+    readme.append(f"gave slowdowns of {a}, {b} and {c}")
+    architecture.append(f"gave {a}, {b} and {c}")
+    architecture.append(f"**{ratio:.2f}× slowdown**")
+    return {"README.md": readme, "ARCHITECTURE.md": architecture, "COMPLETION_AUDIT.md": audit}
+
+
 def check_docs() -> bool:
-    """The published benchmark tables must match results/benchmark_results.csv.
+    """Each published table row must be exactly what the result files give.
 
-    Every millisecond figure quoted in README.md, ARCHITECTURE.md and
-    COMPLETION_AUDIT.md is a claim about the CSV in this repository. This check
-    parses the CSV, formats it the way the documents do, and looks for those
-    strings."""
-    _hdr("CHECK: published benchmark tables against results/benchmark_results.csv")
-    rows = _benchmark_rows()
-    documents = {
-        name: (ROOT / name).read_text(encoding="utf-8")
-        for name in ("README.md", "ARCHITECTURE.md", "COMPLETION_AUDIT.md")
-    }
-
+    Looking for a loose number anywhere in any document would let a wrong table
+    pass, so whole rows are rebuilt and searched for in the document they belong to."""
+    _hdr("CHECK: published tables against the result files")
     ok = True
-    for size, row in sorted(rows.items()):
-        for method in ("cpu", "naive", "tiled", "cublas"):
-            milliseconds = float(row[f"{method}_ms"])
-            # Match the documents' own precision: 3 decimals, thousands-separated.
-            rendered = f"{milliseconds:,.3f}"
-            found = [name for name, text in documents.items() if rendered in text]
-            if not found:
-                print(f"  [FAIL] N={size} {method}: CSV says {rendered} ms - "
-                      f"that value appears in none of the three documents")
+    count = 0
+    for name, rows in _expected_rows().items():
+        text = " ".join((ROOT / name).read_text(encoding="utf-8").split())
+        for row in rows:
+            count += 1
+            if " ".join(row.split()) not in text:
+                print(f"  [FAIL] {name} does not contain: {row}")
                 ok = False
-        percent = f"{float(row['tiled_percent_of_cublas']):.2f}%"
-        if not any(percent in text for text in documents.values()):
-            print(f"  [FAIL] N={size} tiled/cuBLAS: CSV says {percent} - not found in any document")
-            ok = False
-
-    if not ok:
-        print()
-        print("  The documents and the stored CSV describe different benchmark runs.")
-        print("  Current contents of results/benchmark_results.csv:")
-        print(f"    {'N':>6} {'cpu_ms':>12} {'naive_ms':>10} {'tiled_ms':>10} "
-              f"{'cublas_ms':>10} {'tiled/cuBLAS':>13}")
-        for size, row in sorted(rows.items()):
-            print(f"    {size:>6} {float(row['cpu_ms']):>12,.3f} {float(row['naive_ms']):>10.3f} "
-                  f"{float(row['tiled_ms']):>10.3f} {float(row['cublas_ms']):>10.3f} "
-                  f"{float(row['tiled_percent_of_cublas']):>12.2f}%")
-        print()
-        print("  Resolving this needs a decision, not a code change: either re-run")
-        print("  .\\scripts\\run_benchmarks.ps1 and update the prose from the new CSV,")
-        print("  or restore the CSV that the prose was written against.")
-    else:
-        print(f"  [ok] every millisecond and percentage in the CSV appears in the documentation")
+    if ok:
+        print(f"  [ok] all {count} rows and statements match")
     return ok
 
 
@@ -362,7 +412,7 @@ def update_manifest() -> int:
         if not path.exists():
             print(f"  [MISSING] {rel} - skipped")
             continue
-        payload["sha256"][rel] = sha256_file(path)
+        payload["sha256"][rel] = sha256_text(path)
         print(f"  pinned {rel}")
     MANIFEST.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(f"\nWrote {MANIFEST}")

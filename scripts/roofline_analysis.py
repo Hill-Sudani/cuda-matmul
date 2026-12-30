@@ -175,8 +175,11 @@ def analyze_kernel(
     achieved_memory_gbps = dram_bytes / duration_seconds / 1.0e9
     measured_intensity = sass_flops / dram_bytes
     ridge_point = peak_gflops / memory_gbps
-    classification = (
-        "memory-bound" if measured_intensity < ridge_point else "compute-bound"
+    # Position only. Being left of the ridge says the bandwidth roof is the lower
+    # of the two; it does not say bandwidth limits the kernel. That needs achieved
+    # bandwidth close to the peak, which percent_of_peak_memory_bandwidth reports.
+    position = (
+        "left-of-ridge" if measured_intensity < ridge_point else "right-of-ridge"
     )
     roofline_ceiling = min(peak_gflops, measured_intensity * memory_gbps)
 
@@ -214,11 +217,15 @@ def analyze_kernel(
             algorithmic_flops / logical_bytes
         ),
         "ridge_point_flops_per_byte": ridge_point,
-        "roofline_classification": classification,
+        "roofline_position": position,
+        "percent_of_peak_memory_bandwidth": (
+            100.0 * achieved_memory_gbps / memory_gbps
+        ),
+        "percent_of_peak_compute": 100.0 * measured_gflops / peak_gflops,
         "roofline_ceiling_gflops_at_measured_intensity": roofline_ceiling,
         "percent_of_applicable_roof": 100.0 * measured_gflops / roofline_ceiling,
         "counter_instruction_counts": instruction_counts,
-        "source_csv": str(path.resolve()),
+        "source_csv": path.name,
     }
 
 
@@ -234,7 +241,9 @@ def write_csv(path: Path, analyses: list[dict[str, Any]]) -> None:
         "measured_arithmetic_intensity_flops_per_byte",
         "logical_arithmetic_intensity_flops_per_byte",
         "ridge_point_flops_per_byte",
-        "roofline_classification",
+        "roofline_position",
+        "percent_of_peak_memory_bandwidth",
+        "percent_of_peak_compute",
         "roofline_ceiling_gflops_at_measured_intensity",
         "percent_of_applicable_roof",
     ]
@@ -271,7 +280,8 @@ def write_plot(
         y = analysis["sass_gflops"]
         axis.scatter(x, y, s=100, color=color, zorder=3)
         axis.annotate(
-            f"{analysis['kernel']}\n{x:.2f} FLOP/B, {y:.1f} GFLOP/s",
+            f"{analysis['kernel']}\n{x:.2f} FLOP/B, {y:.1f} GFLOP/s\n"
+            f"{analysis['percent_of_applicable_roof']:.1f}% of its roof",
             (x, y),
             xytext=annotation_offsets[analysis["kernel"]],
             textcoords="offset points",

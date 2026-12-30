@@ -7,9 +7,11 @@ GPU: NVIDIA GeForce RTX 3050 Laptop GPU, compute capability 8.6
 This audit maps every requested deliverable to current-state evidence. A passing
 test is cited only where that test actually exercises the requirement.
 
-`results/benchmark_results.csv` was regenerated on July 24, 2026, after this
-audit was first written. The throughput figures in requirement 6 below were
-updated to match that later run; every other line still refers to the July 23
+`results/benchmark_results.csv` was regenerated on July 24 and December 30, 2026,
+after this audit was first written; the last run times the CPU five times instead of
+once. The throughput figures in requirement 6 below match the December run, and
+requirement 13 was corrected: the measurements do not show that either kernel is
+memory-bound. Every other line still refers to the July 23
 session. `scripts\verify.py docs` re-checks the documentation against the CSV
 and fails if the two drift apart again.
 
@@ -22,21 +24,21 @@ and fails if the two drift apart again.
 | 3 | Shared-memory tiled CUDA kernel | Complete | `src/matmul_kernels.cu::matmul_tiled_kernel`; two 32 × 32 shared arrays, cooperative loads, two barriers, tile reuse |
 | 4 | CPU/naive/tiled benchmark at multiple sizes and speedups | Complete | `results/benchmark_results.csv`: N=256, 1024, 4096; timing, GFLOP/s, speedup, correctness, and errors |
 | 5 | cuBLAS at the same sizes | Complete | `cublasSgemm` path in `src/benchmark.cu`; same three rows in `benchmark_results.csv` |
-| 6 | Tiled proximity to cuBLAS and gap explanation | Complete | `ARCHITECTURE.md`, “Why the custom kernel does not match cuBLAS”; measured 37.02%, 11.35%, and 14.38% |
+| 6 | Tiled proximity to cuBLAS and gap explanation | Complete | `ARCHITECTURE.md`, “Why the custom kernel does not match cuBLAS”; measured 35.15%, 11.61%, and 14.46% |
 | 7 | Identify real NN forward/backward matmuls | Complete | Eight shape-specific operations documented in `ARCHITECTURE.md`; copied implementation in `nn_integration/network.py` |
 | 8 | Replace NumPy forward and ideally backward matmuls | Complete | Three forward and all five backward sites call injected `self._matmul`; tests verify eight calls and shapes; `ctypes` reaches `cuda_matmul.dll` |
 | 9 | Real-training before/after measurement | Complete | `results/nn_training_results.json`: full 60,000-example MNIST split, 3 epochs, NumPy 0.554 s/epoch, custom CUDA 3.342 s/epoch, 0.166× ratio |
 | 10 | Do not modify original NN | Complete | Copied sources live under `nn_integration`; original four SHA-256 hashes still match `nn_integration/SOURCE_PROVENANCE.md` |
 | 11 | Theoretical peak compute and bandwidth | Complete | Runtime/device derivation in `ARCHITECTURE.md`: 6.144 TFLOP/s, 192.032 GB/s, 31.995 FLOP/B ridge |
 | 12 | Nsight actual FLOP/s and bandwidth for both kernels | Complete | Raw `.ncu-rep`/CSV files plus `roofline_results.json`: naive 355.98 GFLOP/s and 25.68 GB/s; tiled 443.24 GFLOP/s and 29.67 GB/s |
-| 13 | Actual roofline plot, bound classification, and explanation | Complete | `results/roofline.png`, CSV/JSON, and detailed `ARCHITECTURE.md` analysis; both measured points are memory-bound |
+| 13 | Actual roofline plot, bound classification, and explanation | Complete | `results/roofline.png`, CSV/JSON, and detailed `ARCHITECTURE.md` analysis; both measured points lie left of the ridge but use only 13.37% and 15.45% of peak bandwidth, so the limiter is not identified |
 
 ## Critical documentation requirements
 
 | Documentation requirement | Evidence |
 |---|---|
 | Concrete grid/block/thread explanation | `ARCHITECTURE.md`, “CUDA execution model applied to this kernel”; 32 × 32 threads, explicit grids for N=1024 and N=4096 |
-| Naive memory-bound derivation and tiled fix | Logical 0.250 versus 7.969–8.0 FLOP/B derivations plus measured DRAM counter discussion |
+| Naive memory-traffic derivation and tiled fix | Logical 0.250 versus 7.969–8.0 FLOP/B derivations plus measured DRAM counter discussion |
 | Actual four-method benchmark table | Timing, GFLOP/s, and speedup tables for N=256, 1024, 4096 |
 | Actual roofline numbers and plain-English classification | Nsight table, counter formulas, measured plot, cache/reuse interpretation |
 | Actual NN timings | Full-dataset per-epoch table, ratio, correctness, transfer/call accounting |

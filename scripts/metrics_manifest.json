@@ -1,13 +1,21 @@
 {
   "_comment": "SHA-256 of every artifact whose bytes back a reported number. Regenerate with: python scripts\\verify.py --update-manifest",
   "sha256": {
-    "results/benchmark_results.csv": "47a165c46b53ca4bcc8c1f91634b6ccc748844bdb4a73f5023438b95a19ad192",
-    "results/smoke_benchmarks.csv": "18feb1a3d871eaa69b3e4ebe2bb2c5e7fb83b7d9baaa1d7aed406cc6e4e509b3",
-    "results/ncu_naive.csv": "f8a9c7019f4310b4065dcf9f9e0eb2b059a0467f060e655bbad1900a2f1d7f80",
-    "results/ncu_tiled.csv": "de2d1ab0fece4c16ea457ce669f623bf0dccdf4daf8cbd62300028204aaf6dc1",
-    "results/roofline_results.csv": "e791e42a07f7fb9ba6941f0c18f19bb8ab97db8d0fd48e5beaa8b4684d9dbe29",
-    "results/roofline_results.json": "e73afae13000368cdab4a7b196c525df218b3337edfb5351aacff2ea1e57732f",
-    "results/nn_training_results.json": "2161769dde665c350e8ae3fb67ed333d4c83d13c7b0fedfc7874ddc6064af5ca",
-    "results/nn_training_smoke.json": "9bd9632b2863939b816c87b92d800b6757e9cba390fc8464756b75dd158c7ad3"
+    "results/benchmark_results.csv": "a85a88c8ea2a944eefac5f3911c22b4c525b74811ff5c52cfea4069662ae0da1",
+    "results/ncu_naive.csv": "fb74d4330a6d50b3a755b0a6f64c83fc15ee9da5c98b2a6ab6ddcdc174ab8929",
+    "results/ncu_tiled.csv": "757647382f24673cabb832cbc8f85b2b461084bf5dcb1a92216342d081d76c5b",
+    "results/roofline_results.csv": "065049d997adb47938b98b9ee50ed69261d1fcdad2420de8be80f554c97c28c7",
+    "results/roofline_results.json": "1773514e79a2a9b94ba1ecd98c4424f1c4a2a451b9ce9166bed8cdddfc6a04ad",
+    "results/nn_training_results.json": "5c8279a4d3d2eed9c1d42ba0664aaf8296c6b90a6a75a5c56264407ac98c8939",
+    "results/history/benchmark_2026-07-23.csv": "0c107890736bfcfe61de6d39e74e51303aea211e50df90638d7a47d48a091e02",
+    "results/history/benchmark_2026-07-24.csv": "3ada76858b4ad1c9cd3b4927cc49db7d5c781fe1575a5358705e383a63e7e9f7",
+    "results/history/existing_exe_run1.csv": "cd08ec74d53d4e406547627cf726f7fe09a6e0876973fdfb473144ab27ac2834",
+    "results/history/existing_exe_run2.csv": "e3b1d247875f3b8a47af8b3cd9c169853b32bc1b71351d8632a411e12cbc1b35",
+    "results/history/existing_exe_run3.csv": "025fe5467766c1619222c70c4bf0d6a4bff7f55bbc5122a74ef7aa8c4e206396",
+    "results/history/existing_exe_run4.csv": "52e9ed5713f822b4f43a4fa1a984e42f795c5477b708867a2a258e2db068f944",
+    "results/history/existing_exe_run5.csv": "ddb11feb0dced288497c98c2c933bb98e50a44318be2d7c83c11d29032fb8fa5",
+    "results/history/nn_training_2026-12-30_run1.json": "396a5b75cc7bf5379bcd31d4bad256256800137a9b1bc4158891ed7ac341e460",
+    "results/history/nn_training_2026-12-30_run2.json": "49a73f1c432017a9ce5f0e0e43b185d52da01bddcb1735d1359dc57246099b89",
+    "results/history/nn_training_2026-12-30_run3.json": "16afaa6889c3d60e260fb98325f87620b0d90c698c58cbbe299520376db74deb"
   }
 }

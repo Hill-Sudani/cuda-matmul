@@ -120,6 +120,7 @@ struct Options {
     std::vector<int> sizes{256, 1024, 4096};
     int warmup_iterations = 3;
     int measured_iterations = 0;  // 0 means choose based on matrix size.
+    int cpu_repeats = 1;  // reported CPU time is the median of these runs.
     std::filesystem::path output = "results/benchmark_results.csv";
     std::string profile_kernel;
     int profile_size = 1024;
@@ -136,7 +137,9 @@ struct ErrorSummary {
 
 struct Result {
     int size = 0;
-    double cpu_ms = 0.0;
+    double cpu_ms = 0.0;  // median
+    double cpu_min_ms = 0.0;
+    double cpu_max_ms = 0.0;
     double naive_ms = 0.0;
     double tiled_ms = 0.0;
     double cublas_ms = 0.0;
@@ -192,6 +195,9 @@ Options parse_arguments(int argc, char** argv) {
                 parse_positive_integer(require_value(argument), argument);
         } else if (argument == "--output") {
             options.output = require_value(argument);
+        } else if (argument == "--cpu-repeats") {
+            options.cpu_repeats =
+                parse_positive_integer(require_value(argument), argument);
         } else if (argument == "--profile") {
             options.profile_kernel = require_value(argument);
             if (options.profile_kernel != "naive" &&
@@ -214,6 +220,7 @@ Options parse_arguments(int argc, char** argv) {
                 << "  --sizes 256,1024,4096   square matrix sizes\n"
                 << "  --warmup N              untimed GPU warm-up launches\n"
                 << "  --iterations N          measured GPU launches per method\n"
+                << "  --cpu-repeats N          timed CPU runs; the median is reported\n"
                 << "  --output PATH            benchmark CSV path\n"
                 << "  --cublas-pedantic        disable reduced-precision cuBLAS math\n"
                 << "  --device-info            print detected roofline inputs and exit\n"
@@ -400,13 +407,25 @@ Result benchmark_size(int size, const Options& options) {
     std::vector<float> output(element_count);
 
     std::cout << "\nN=" << size << ": computing CPU reference..." << std::flush;
-    const auto cpu_start = std::chrono::steady_clock::now();
-    cpu_matmul(a, b, reference, size, size, size);
-    const auto cpu_stop = std::chrono::steady_clock::now();
-    const double cpu_ms =
-        std::chrono::duration<double, std::milli>(cpu_stop - cpu_start).count();
-    std::cout << " done (" << std::fixed << std::setprecision(3) << cpu_ms
-              << " ms)\n";
+    // One CPU run is not a measurement: on a laptop the same loop has taken
+    // anywhere from 33 to 50 seconds at N=4096. Repeat it and keep the spread.
+    std::vector<double> cpu_times;
+    for (int repeat = 0; repeat < options.cpu_repeats; ++repeat) {
+        const auto cpu_start = std::chrono::steady_clock::now();
+        cpu_matmul(a, b, reference, size, size, size);
+        const auto cpu_stop = std::chrono::steady_clock::now();
+        cpu_times.push_back(
+            std::chrono::duration<double, std::milli>(cpu_stop - cpu_start)
+                .count());
+        std::cout << ' ' << std::fixed << std::setprecision(3)
+                  << cpu_times.back() << std::flush;
+    }
+    std::sort(cpu_times.begin(), cpu_times.end());
+    const std::size_t middle = cpu_times.size() / 2;
+    const double cpu_ms = cpu_times.size() % 2 == 1
+        ? cpu_times[middle]
+        : 0.5 * (cpu_times[middle - 1] + cpu_times[middle]);
+    std::cout << " done (median " << cpu_ms << " ms)\n";
 
     DeviceBuffer device_a(element_count);
     DeviceBuffer device_b(element_count);
@@ -424,6 +443,8 @@ Result benchmark_size(int size, const Options& options) {
     Result result;
     result.size = size;
     result.cpu_ms = cpu_ms;
+    result.cpu_min_ms = cpu_times.front();
+    result.cpu_max_ms = cpu_times.back();
 
     result.naive_ms = time_gpu_operation(
         [&] {
@@ -514,7 +535,8 @@ Result benchmark_size(int size, const Options& options) {
 void write_results(
     const std::filesystem::path& output_path,
     const std::vector<Result>& results,
-    bool cublas_pedantic) {
+    bool cublas_pedantic,
+    int cpu_repeats) {
     if (output_path.has_parent_path()) {
         std::filesystem::create_directories(output_path.parent_path());
     }
@@ -529,7 +551,7 @@ void write_results(
         << "tiled_vs_naive_speedup,tiled_percent_of_cublas,"
         << "naive_correct,tiled_correct,cublas_correct,"
         << "naive_max_abs_error,tiled_max_abs_error,cublas_max_abs_error,"
-        << "cublas_math_mode\n";
+        << "cublas_math_mode,cpu_ms_min,cpu_ms_max,cpu_repeats\n";
     output << std::setprecision(9);
     for (const Result& result : results) {
         output
@@ -550,7 +572,9 @@ void write_results(
             << result.naive_error.maximum_absolute << ','
             << result.tiled_error.maximum_absolute << ','
             << result.cublas_error.maximum_absolute << ','
-            << (cublas_pedantic ? "pedantic_fp32" : "default") << '\n';
+            << (cublas_pedantic ? "pedantic_fp32" : "default") << ','
+            << result.cpu_min_ms << ',' << result.cpu_max_ms << ','
+            << cpu_repeats << '\n';
     }
     std::cout << "\nWrote " << std::filesystem::absolute(output_path).string()
               << '\n';
@@ -606,8 +630,9 @@ int main(int argc, char** argv) {
         }
 
         std::cout
-            << "\nTiming policy: CPU is one wall-clock run; GPU values are "
-            << "CUDA-event kernel-only averages.\n"
+            << "\nTiming policy: CPU is the median of "
+            << options.cpu_repeats << " single-threaded wall-clock run(s); "
+            << "GPU values are CUDA-event kernel-only averages.\n"
             << "Host/device transfers and allocation are intentionally excluded "
             << "from the core-kernel comparison.\n"
             << "cuBLAS math mode: "
@@ -617,7 +642,8 @@ int main(int argc, char** argv) {
         for (const int size : options.sizes) {
             results.push_back(benchmark_size(size, options));
         }
-        write_results(options.output, results, options.cublas_pedantic);
+        write_results(
+            options.output, results, options.cublas_pedantic, options.cpu_repeats);
 
         const bool all_correct = std::all_of(
             results.begin(), results.end(), [](const Result& result) {
